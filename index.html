@@ -1,0 +1,1099 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>นักสืบจิ๋ว — เกมกฎหมายคอมพิวเตอร์</title>
+<meta name="description" content="เกมสแกนคำตอบที่ถูก สอนกฎหมายคอมพิวเตอร์ 9 เรื่อง สำหรับนักเรียนชั้นประถมศึกษาปีที่ 4–6">
+<style>
+  :root {
+    --cream: #FFF6E9;
+    --paper: #FFFFFF;
+    --ink: #2B2118;
+    --coral: #FF6B5B;
+    --mustard: #FFB84C;
+    --mint: #2EC4B6;
+    --sky: #4CC9F0;
+    --grape: #9B5DE5;
+    --good: #06D6A0;
+    --bad: #EF476F;
+    --font: "Mali", "Sarabun", "Tahoma", system-ui, sans-serif;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: var(--cream); color: var(--ink);
+    font-family: var(--font);
+    user-select: none;
+  }
+
+  #cv { display: block; width: 100vw; height: 100vh; touch-action: none; }
+
+  /* ---------------- การ์ดสถานการณ์ ---------------- */
+  #top {
+    position: fixed; left: 0; right: 0; top: 0; z-index: 12;
+    padding: max(12px, env(safe-area-inset-top)) 14px 0;
+    pointer-events: none;
+    display: flex; justify-content: center;
+  }
+  .qcard {
+    width: min(720px, 100%);
+    background: var(--paper);
+    border: 4px solid var(--ink);
+    border-radius: 22px;
+    box-shadow: 0 7px 0 var(--ink);
+    padding: 14px 18px;
+  }
+  .qtag {
+    display: inline-block; background: var(--mustard); color: var(--ink);
+    border: 3px solid var(--ink); border-radius: 999px;
+    font-size: 12px; font-weight: 700; padding: 2px 12px; margin-bottom: 8px;
+  }
+  #situation {
+    font-size: clamp(14px, 2.9vw, 19px); line-height: 1.55; font-weight: 600;
+    min-height: 2.9em; white-space: pre-wrap;
+  }
+  .caret {
+    display: inline-block; width: .55em; height: 1.05em; background: var(--coral);
+    border-radius: 2px; vertical-align: -3px; animation: caret .8s steps(1) infinite;
+  }
+  @keyframes caret { 50% { opacity: 0; } }
+
+  /* ---------------- HUD ---------------- */
+  #hud {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 12;
+    padding: 0 14px max(12px, env(safe-area-inset-bottom));
+    display: flex; align-items: flex-end; justify-content: space-between;
+    gap: 12px; pointer-events: none;
+  }
+  .pill {
+    background: var(--paper); border: 4px solid var(--ink);
+    border-radius: 999px; box-shadow: 0 6px 0 var(--ink);
+    padding: 6px 16px; font-weight: 700;
+  }
+  #score { font-size: 20px; color: var(--grape); }
+  #hearts { font-size: 20px; letter-spacing: 2px; }
+  #hearts .off { opacity: .22; }
+  #timerWrap { flex: 1; max-width: 300px; }
+  #timerBar {
+    height: 20px; background: var(--paper); border: 4px solid var(--ink);
+    border-radius: 999px; box-shadow: 0 6px 0 var(--ink); overflow: hidden;
+  }
+  #timerFill {
+    height: 100%; width: 100%; background: var(--good);
+    border-radius: 999px; transition: background .2s;
+  }
+  #timerFill.warn { background: var(--mustard); }
+  #timerFill.danger { background: var(--bad); }
+
+  #combo {
+    position: fixed; left: 50%; top: 38%; transform: translate(-50%,-50%) scale(.6);
+    font-size: 40px; font-weight: 800; color: var(--grape); z-index: 13;
+    opacity: 0; pointer-events: none;
+    -webkit-text-stroke: 6px var(--paper); paint-order: stroke fill;
+  }
+  #combo.pop { animation: comboPop .8s ease-out; }
+  @keyframes comboPop {
+    0% { opacity: 0; transform: translate(-50%,-50%) scale(.4) rotate(-8deg); }
+    30% { opacity: 1; transform: translate(-50%,-50%) scale(1.15) rotate(3deg); }
+    100% { opacity: 0; transform: translate(-50%,-90%) scale(1) rotate(0); }
+  }
+
+  /* ---------------- overlay ---------------- */
+  #overlay {
+    position: fixed; inset: 0; display: none; z-index: 15;
+    align-items: center; justify-content: center; padding: 16px;
+    background: rgba(43,33,24,.42);
+    backdrop-filter: blur(3px);
+  }
+  #overlay.open { display: flex; }
+  .panel {
+    width: min(660px, 100%); max-height: 90vh; overflow-y: auto;
+    background: var(--paper); border: 5px solid var(--ink);
+    border-radius: 28px; box-shadow: 0 10px 0 var(--ink);
+    padding: 24px;
+    animation: drop .35s cubic-bezier(.2,1.5,.4,1);
+  }
+  @keyframes drop { from { opacity: 0; transform: translateY(-26px) scale(.95); } }
+  .panel h1 {
+    font-size: clamp(22px, 5.5vw, 34px); margin: 0 0 10px; line-height: 1.25;
+  }
+  .panel h2 { font-size: 18px; margin: 0 0 12px; color: var(--grape); }
+  .panel p { margin: 0 0 14px; line-height: 1.75; font-size: 15px; }
+  .tag {
+    display: inline-block; border: 3px solid var(--ink); border-radius: 999px;
+    font-size: 12px; font-weight: 700; padding: 3px 12px; margin-bottom: 10px;
+  }
+  .tag.coral { background: var(--coral); color: #fff; }
+  .tag.mint { background: var(--mint); color: #fff; }
+  .tag.grape { background: var(--grape); color: #fff; }
+
+  .rule {
+    background: #EAFBF5; border: 4px solid var(--good); border-radius: 18px;
+    padding: 14px; margin: 14px 0; font-weight: 700; line-height: 1.6;
+  }
+  .rule::before { content: "💡 "; }
+
+  .opt {
+    display: flex; align-items: center; gap: 12px;
+    width: 100%; text-align: left; margin: 0 0 10px;
+    padding: 14px; font: inherit; font-size: 15px; font-weight: 600;
+    color: var(--ink); background: var(--cream);
+    border: 4px solid var(--ink); border-radius: 18px;
+    box-shadow: 0 5px 0 var(--ink); cursor: pointer;
+    transition: transform .12s, box-shadow .12s, background .12s;
+  }
+  .opt:hover { background: #FFF0D6; transform: translateY(-2px); box-shadow: 0 7px 0 var(--ink); }
+  .opt:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink); }
+  .opt:focus-visible { outline: 3px solid var(--grape); outline-offset: 3px; }
+  .opt .n {
+    flex: 0 0 32px; height: 32px; border-radius: 50%;
+    background: var(--sky); border: 3px solid var(--ink);
+    display: grid; place-items: center; font-weight: 800;
+  }
+
+  .go {
+    display: block; width: 100%; margin: 12px 0 0; padding: 16px;
+    font: inherit; font-size: 17px; font-weight: 800;
+    color: #fff; background: var(--coral);
+    border: 4px solid var(--ink); border-radius: 18px;
+    box-shadow: 0 6px 0 var(--ink); cursor: pointer;
+    transition: transform .12s, box-shadow .12s;
+  }
+  .go:hover { transform: translateY(-2px); box-shadow: 0 8px 0 var(--ink); }
+  .go:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--ink); }
+  .go:focus-visible { outline: 3px solid var(--grape); outline-offset: 3px; }
+  .go.mint { background: var(--mint); }
+  .go.grape { background: var(--grape); }
+  .go.flat { background: var(--paper); color: var(--ink); }
+
+  .big { font-size: clamp(32px, 9vw, 52px); font-weight: 800; margin: 6px 0 12px; }
+  .big.ok { color: var(--good); }
+  .big.no { color: var(--bad); }
+
+  .stars { font-size: 30px; letter-spacing: 6px; margin: 4px 0 12px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="top">
+  <div class="qcard">
+    <span class="qtag" id="qtag">พร้อมแล้ว!</span>
+    <div id="situation"></div>
+  </div>
+</div>
+
+<div id="hud">
+  <div class="pill" id="scorePill">⭐ <span id="score">0</span></div>
+  <div id="timerWrap">
+    <div id="timerBar"><div id="timerFill"></div></div>
+  </div>
+  <div class="pill" id="hearts">💛💛💛</div>
+</div>
+
+<div id="combo"></div>
+<div id="overlay"><div class="panel" id="panel"></div></div>
+
+<script>
+"use strict";
+(function () {
+
+/* ================================================================== *
+ * เนื้อหา 9 เรื่อง
+ * lesson   = ข้อความสอนในบทเรียน
+ * situation= คำถามที่พิมพ์ทีละตัวอักษรตอนเริ่มด่าน
+ * short    = ป้ายสั้นบนการ์ดที่ต้องแตะ
+ * feedback = คำอธิบายเต็มหลังตอบ
+ * ================================================================== */
+const LEVELS = [
+  { id: "law-basics", emoji: "⚖️", title: "กฎหมายคือกติกาของสังคม",
+    topic: "ความรู้เบื้องต้นเกี่ยวกับกฎหมาย",
+    lesson: "กฎหมายคือกติกาที่คนในสังคมช่วยกันตั้งขึ้น เพื่อให้ทุกคนอยู่ร่วมกันได้อย่างเป็นธรรม ถ้าไม่มีกฎหมาย คนที่แข็งแรงหรือมีอำนาจกว่าจะเอาเปรียบคนอื่นได้ และคนที่อ่อนแอกว่าจะเดือดร้อน",
+    situation: "ถ้าสังคมไม่มีกฎหมายเลย จะเกิดอะไรขึ้น?",
+    choices: [
+      { short: "ทุกคนอยู่สุข", correct: false,
+        feedback: "ถ้าใครทำอะไรก็ได้ คนที่อ่อนแอกว่าจะเดือดร้อน กฎหมายมีไว้เพื่อให้ทุกคนอยู่ร่วมกันอย่างเป็นธรรม" },
+      { short: "คนแข็งแรงเอาเปรียบ", correct: true,
+        feedback: "ถูกต้อง กฎหมายคือกติกาที่ทุกคนต้องทำตาม เพื่อให้สังคมอยู่ร่วมกันได้อย่างเป็นธรรม" },
+      { short: "ไม่มีอะไรเปลี่ยน", correct: false,
+        feedback: "คนเราส่วนใหญ่รู้ว่าควรทำอะไร แต่ก็ยังมีคนเลือกทำผิด กฎหมายจึงยังจำเป็นเสมอ" }
+    ],
+    takeaway: "กฎหมายคือกติกาของสังคม ใช้เพื่อให้ทุกคนอยู่ร่วมกันอย่างเป็นธรรม" },
+
+  { id: "computer-act", emoji: "🔒", title: "รหัสผ่านของเพื่อน",
+    topic: "พ.ร.บ. การกระทำความผิดเกี่ยวกับคอมพิวเตอร์ 2550 / 2560",
+    lesson: "การเข้าถึงระบบคอมพิวเตอร์หรือบัญชีของคนอื่นโดยไม่ได้รับอนุญาต เป็นความผิดตามกฎหมาย แม้เราจะรู้รหัสผ่านของเขา ก็ไม่ได้แปลว่าเราได้รับอนุญาตให้เข้าไปใช้ และการนำรหัสผ่านของคนอื่นไปบอกต่อก็เป็นความผิดด้วย",
+    situation: "มิ้นรู้รหัสผ่านเกมของเพื่อน และอยากเข้าไปเล่นบัญชีนั้น — ควรทำอย่างไร?",
+    choices: [
+      { short: "เข้าบัญชีเพื่อน", correct: false,
+        feedback: "ต่อให้รู้รหัสผ่าน การเข้าบัญชีของคนอื่นโดยไม่ได้รับอนุญาตก็เป็นความผิดตามกฎหมายคอมพิวเตอร์" },
+      { short: "ไม่เข้า + เตือนเพื่อน", correct: true,
+        feedback: "ถูกต้อง การเข้าถึงระบบของผู้อื่นโดยไม่ได้รับอนุญาตเป็นความผิด แม้จะรู้รหัสผ่านก็ตาม" },
+      { short: "ส่งรหัสต่อให้คนอื่น", correct: false,
+        feedback: "ผิดทั้งการเข้าบัญชี และการเปิดเผยรหัสผ่านของผู้อื่น ยิ่งร้ายแรงขึ้นไปอีก" }
+    ],
+    takeaway: "รู้รหัสผ่านไม่เท่ากับได้รับอนุญาต การเข้าบัญชีคนอื่นเป็นความผิด" },
+
+  { id: "e-transactions", emoji: "🛒", title: "ซื้อไอเทมในเกม",
+    topic: "พ.ร.บ. ธุรกรรมทางอิเล็กทรอนิกส์ 2544",
+    lesson: "ข้อความแชท หลักฐานการโอนเงิน และข้อมูลที่อยู่ในคอมพิวเตอร์ ใช้เป็นหลักฐานทางกฎหมายได้ การเก็บไว้จึงสำคัญมาก ถ้าถูกหลอกลวงทางออนไลน์ สิ่งแรกที่ต้องทำคือเก็บหลักฐานไว้ให้ครบ ไม่ใช่ลบทิ้ง",
+    situation: "ก้องโอนเงินซื้อไอเทมแล้วผู้ขายหายไป — ควรทำอย่างไร?",
+    choices: [
+      { short: "ลบหลักฐานทิ้ง", correct: false,
+        feedback: "หลักฐานคือสิ่งสำคัญที่สุดในการเรียกร้อง ควรเก็บไว้ ไม่ใช่ลบ ยิ่งอายยิ่งต้องเก็บ" },
+      { short: "เก็บหลักฐาน + บอกผู้ใหญ่", correct: true,
+        feedback: "ถูกต้อง ข้อความและหลักฐานการโอนทางออนไลน์ใช้เป็นหลักฐานได้ตามกฎหมายธุรกรรมอิเล็กทรอนิกส์" },
+      { short: "โพสต์ด่าผู้ขาย", correct: false,
+        feedback: "การด่าคนอื่นอาจทำให้เราผิดด้วย ควรใช้ช่องทางที่ถูกต้อง และเก็บหลักฐานไว้ให้ครบ" }
+    ],
+    takeaway: "ข้อความและหลักฐานออนไลน์ใช้เป็นหลักฐานได้ — อย่าลบ" },
+
+  { id: "pdpa", emoji: "🆔", title: "เพื่อนในเกมขอข้อมูล",
+    topic: "พ.ร.บ. คุ้มครองข้อมูลส่วนบุคคล (PDPA) 2562",
+    lesson: "ข้อมูลส่วนตัว เช่น ชื่อ-นามสกุล ที่อยู่ เบอร์โทรศัพท์ และรูปถ่าย เป็นของเรา และมีกฎหมายคุ้มครองอยู่ คนอื่นไม่มีสิทธิ์ขอไปใช้โดยที่เราไม่ได้ยินยอม โดยเฉพาะคนที่เรารู้จักแค่ทางออนไลน์",
+    situation: "คนในเกมออนไลน์ขอชื่อ-ที่อยู่-เบอร์โทร อ้างว่าจะส่งของขวัญให้ — ควรทำอย่างไร?",
+    choices: [
+      { short: "ให้ข้อมูลไป", correct: false,
+        feedback: "คนที่คุยเก่งทางออนไลน์อาจไม่ได้เป็นอย่างที่คิด ข้อมูลส่วนตัวให้ใครง่าย ๆ ไม่ได้" },
+      { short: "ไม่ให้ + บอกผู้ปกครอง", correct: true,
+        feedback: "ถูกต้อง ข้อมูลส่วนตัวเป็นของเรา คนอื่นไม่มีสิทธิ์ขอโดยไม่มีเหตุผล และควรบอกผู้ปกครอง" },
+      { short: "ให้แค่ที่อยู่", correct: false,
+        feedback: "ที่อยู่ก็เป็นข้อมูลส่วนตัวที่อันตรายที่สุดชิ้นหนึ่ง ไม่ควรให้เลย" }
+    ],
+    takeaway: "ข้อมูลส่วนตัวเป็นของเรา ห้ามให้คนแปลกหน้าไม่ว่าจะด้วยเหตุผลใด" },
+
+  { id: "copyright", emoji: "🎨", title: "รูปประกอบรายงาน",
+    topic: "พ.ร.บ. ลิขสิทธิ์ 2537 / 2558 / 2561",
+    lesson: "ผลงานที่คนอื่นสร้างขึ้น เช่น รูปภาพ เพลง เรื่องเล่า และโปรแกรม มีเจ้าของตามกฎหมายลิขสิทธิ์ ถ้าเราจะนำมาใช้ ต้องขออนุญาตเจ้าของ หรือเลือกใช้ผลงานที่อนุญาตให้ใช้ฟรี และต้องบอกที่มาของผลงานนั้นเสมอ",
+    situation: "ปั้นต้องหาการ์ตูนประกอบรายงาน เจอรูปสวยในเน็ตแต่ไม่รู้ว่าใครวาด — ควรทำอย่างไร?",
+    choices: [
+      { short: "ใช้เลย ใครก็ใช้ได้", correct: false,
+        feedback: "รูปในอินเทอร์เน็ตไม่ใช่ของฟรีเสมอไป งานของคนอื่นมีเจ้าของตามกฎหมายลิขสิทธิ์" },
+      { short: "ขออนุญาต + อ้างอิง", correct: true,
+        feedback: "ถูกต้อง การขออนุญาตและอ้างอิงที่มาเป็นวิธีที่ถูกต้องและสุภาพที่สุด" },
+      { short: "บอกว่าตัวเองวาด", correct: false,
+        feedback: "การอ้างผลงานของคนอื่นเป็นของตัวเอง ผิดทั้งกฎหมายและความซื่อสัตย์" }
+    ],
+    takeaway: "ผลงานของคนอื่นมีเจ้าของ — ขออนุญาตและอ้างอิงที่มาเสมอ" },
+
+  { id: "ip", emoji: "💡", title: "ไอเดียของเรา",
+    topic: "สิทธิทางปัญญา / ทรัพย์สินทางปัญญา",
+    lesson: "ผลงานที่เกิดจากความคิดสร้างสรรค์ของเราเอง ถือเป็นทรัพย์สินทางปัญญาของเรา คนอื่นที่นำไปใช้ควรบอกที่มา และไม่ควรอ้างว่าเป็นของตัวเอง ในทางกลับกัน เราก็ต้องให้เกียรติผลงานของคนอื่นด้วย",
+    situation: "เพื่อนเอาวิธีพับกระดาษที่ใบเฟิร์นคิดเองไปสอน โดยบอกว่าเป็นไอเดียตัวเอง — ควรทำอย่างไร?",
+    choices: [
+      { short: "ไอเดียไม่มีเจ้าของ", correct: false,
+        feedback: "ผลงานที่เราคิดขึ้นเองมีเจ้าของ เรียกว่าทรัพย์สินทางปัญญา คนอื่นควรบอกที่มา" },
+      { short: "บอกให้เพื่อนอ้างอิง", correct: true,
+        feedback: "ถูกต้อง ทรัพย์สินทางปัญญาคือผลงานที่เกิดจากความคิดสร้างสรรค์ของเรา" },
+      { short: "แกล้งเพื่อนกลับ", correct: false,
+        feedback: "การแก้แค้นทำให้เราผิดด้วย ควรพูดคุยกันตรง ๆ ว่าเรารู้สึกอย่างไร" }
+    ],
+    takeaway: "ผลงานที่เราคิดขึ้นเองเป็นของเรา เรียกว่า “ทรัพย์สินทางปัญญา”" },
+
+  { id: "cybercrime", emoji: "📰", title: "ข่าวที่ยังไม่ตรวจสอบ",
+    topic: "อาชญากรรมคอมพิวเตอร์ (กรณีศึกษา)",
+    lesson: "การแชร์ข่าวที่ยังไม่ได้ตรวจสอบว่าเป็นความจริง อาจทำให้คนอื่นตื่นตระหนกและเสียหาย และการเผยแพร่ข้อมูลเท็จในระบบคอมพิวเตอร์ก็เป็นความผิดตามกฎหมาย ก่อนแชร์ทุกครั้งควรถามตัวเองว่า “เรื่องนี้จริงหรือยัง”",
+    situation: "มีคนส่งข่าวในกลุ่มว่า “โรงเรียนจะปิดเพราะมีเหตุร้าย” ให้รีบแชร์ต่อ — ควรทำอย่างไร?",
+    choices: [
+      { short: "แชร์ต่อทันที", correct: false,
+        feedback: "การแชร์ข่าวปลอมทำให้คนอื่นตื่นตระหนก และอาจเป็นความผิดตามกฎหมายคอมพิวเตอร์" },
+      { short: "ตรวจสอบก่อนแชร์", correct: true,
+        feedback: "ถูกต้อง การหยุดและตรวจสอบก่อนแชร์ คือการรู้เท่าทันสื่อ" },
+      { short: "เติมให้ตื่นเต้นก่อน", correct: false,
+        feedback: "การแต่งเติมข่าวให้ผิดไปจากความจริง ร้ายแรงกว่าการแชร์เฉย ๆ เสียอีก" }
+    ],
+    takeaway: "ไม่แน่ใจ = ไม่แชร์ หยุดตรวจสอบก่อนเสมอ" },
+
+  { id: "ethics", emoji: "💬", title: "คำพูดในเกม",
+    topic: "จริยธรรมและจรรยาบรรณคอมพิวเตอร์",
+    lesson: "ในโลกออนไลน์ เราไม่เห็นสีหน้าของอีกฝ่าย คำพูดจึงทำร้ายกันได้มากกว่าที่คิด จริยธรรมคอมพิวเตอร์คือการรู้จักหยุดคิดก่อนพิมพ์ ระลึกเสมอว่าอีกฝั่งคือคนจริง ๆ ที่มีความรู้สึก",
+    situation: "ทีมของนาวแพ้เพราะเพื่อนเล่นพลาด นาวโกรธมากกำลังจะพิมพ์ด่า — ควรทำอย่างไร?",
+    choices: [
+      { short: "พิมพ์ด่าไปเลย", correct: false,
+        feedback: "คำพูดทำร้ายคนอื่นได้จริง และการด่าผู้อื่นทางออนไลน์ผิดทั้งจริยธรรมและกฎหมาย" },
+      { short: "หยุดพักก่อน", correct: true,
+        feedback: "ถูกต้อง การหยุดเมื่อโกรธคือสิ่งที่คนมีจริยธรรมทำ และเกมก็เป็นแค่เกม" },
+      { short: "ชวนคนอื่นรุมแซว", correct: false,
+        feedback: "การชวนคนอื่นมารุมแซว คือการกลั่นแกล้งทางออนไลน์ ร้ายแรงมาก" }
+    ],
+    takeaway: "โกรธได้ แต่หยุดก่อนพิมพ์ — คำพูดออนไลน์ทำร้ายคนได้จริง" },
+
+  { id: "digital-society", emoji: "⏰", title: "เล่นเกมจนดึก",
+    topic: "แนวปฏิบัติในสังคมดิจิทัล (รู้ทันสื่อ, สุขภาพดิจิทัล)",
+    lesson: "เทคโนโลยีมีไว้รับใช้เรา ไม่ใช่ให้เราตกเป็นทาส การจัดเวลาเล่น ดูแลสายตา นอนหลับให้พอ และแบ่งเวลาให้การเรียนและครอบครัว เป็นทักษะสำคัญของคนในยุคดิจิทัล",
+    situation: "ภูมิเล่นเกมถึงตีสอง ตื่นมาเรียนไม่ไหว ปวดตา การบ้านก็ยังไม่ได้ทำ — ควรปรับอย่างไร?",
+    choices: [
+      { short: "ตั้งเวลา + การบ้านก่อน", correct: true,
+        feedback: "ถูกต้อง การจัดเวลาและดูแลสุขภาพเป็นทักษะสำคัญในการอยู่กับเทคโนโลยี" },
+      { short: "เล่นจนจบด่านก่อน", correct: false,
+        feedback: "เกมไม่มีวันจบ การรอ “อีกด่านเดียว” ทำให้เสียการเรียนและเสียสุขภาพ" },
+      { short: "แอบเล่นตอนดึก", correct: false,
+        feedback: "การปิดบังทำให้ปัญหาหนักขึ้น และร่างกายยังต้องการการนอนหลับอยู่ดี" }
+    ],
+    takeaway: "เทคโนโลยีเป็นเครื่องมือของเรา ไม่ใช่เจ้าของเวลาเรา" }
+];
+
+const TOTAL = LEVELS.length;
+const START_HEARTS = 3;
+const ROUND_TIME = 28;
+
+/* ---------------- สี (ใช้ทั้ง canvas และ css) ---------------- */
+const C = {
+  cream: "#FFF6E9", paper: "#FFFFFF", ink: "#2B2118",
+  coral: "#FF6B5B", mustard: "#FFB84C", mint: "#2EC4B6",
+  sky: "#4CC9F0", grape: "#9B5DE5", good: "#06D6A0", bad: "#EF476F"
+};
+const CARD_COLORS = [C.sky, C.mustard, C.mint];
+
+/* ================================================================== *
+ * เสียง — นุ่มนวล ไม่มีเสียงรุนแรง
+ * ================================================================== */
+let actx = null;
+function audioCtx() {
+  if (!actx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) actx = new AC();
+  }
+  if (actx && actx.state === "suspended") actx.resume();
+  return actx;
+}
+function tone(freq, dur, type, vol, slideTo, delay) {
+  const a = audioCtx(); if (!a) return;
+  const t0 = a.currentTime + (delay || 0);
+  const osc = a.createOscillator(), gain = a.createGain();
+  osc.type = type || "sine";
+  osc.frequency.setValueAtTime(freq, t0);
+  if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(vol || 0.09, t0 + 0.014);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(gain); gain.connect(a.destination);
+  osc.start(t0); osc.stop(t0 + dur + 0.03);
+}
+const sfx = {
+  type:  function () { tone(900 + Math.random() * 300, 0.02, "sine", 0.02); },
+  tap:   function () { tone(660, 0.08, "triangle", 0.08, 880); },
+  good:  function () { tone(660, 0.11, "sine", 0.11); tone(880, 0.13, "sine", 0.10, null, 0.09); tone(1320, 0.22, "sine", 0.09, null, 0.19); },
+  bad:   function () { tone(400, 0.16, "triangle", 0.09, 260); tone(280, 0.22, "triangle", 0.07, 180, 0.12); },
+  combo: function (n) { tone(700 + n * 80, 0.10, "sine", 0.07); },
+  tick:  function () { tone(1000, 0.05, "sine", 0.05); },
+  win:   function () { [523, 659, 784, 1047, 1319].forEach(function (f, i) { tone(f, 0.28, "sine", 0.10, null, i * 0.12); }); },
+  lose:  function () { [523, 440, 349, 262].forEach(function (f, i) { tone(f, 0.30, "triangle", 0.08, null, i * 0.15); }); }
+};
+
+/* ================================================================== *
+ * สถานะ
+ * ================================================================== */
+const canvas = document.getElementById("cv");
+const ctx = canvas.getContext("2d");
+let VW = 0, VH = 0, DPR = 1, portrait = false;
+
+const G = {
+  phase: "title",        // title | lesson | brief | play | feedback | win | lose
+  round: 0,
+  hearts: START_HEARTS,
+  score: 0,
+  combo: 0,
+  solved: 0,
+  cards: [],
+  parts: [],
+  confetti: [],
+  pointer: { x: 0, y: 0 },
+  mascot: { x: 0, y: 0, mood: "idle", t: 0, bounce: 0 },
+  time: ROUND_TIME,
+  shake: 0,
+  flash: null
+};
+
+const elPanel = document.getElementById("panel");
+const elOverlay = document.getElementById("overlay");
+const elSituation = document.getElementById("situation");
+const elQtag = document.getElementById("qtag");
+const elScore = document.getElementById("score");
+const elHearts = document.getElementById("hearts");
+const elTimerFill = document.getElementById("timerFill");
+const elCombo = document.getElementById("combo");
+
+function esc(s) {
+  return String(s).replace(/[&<>"]/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+  });
+}
+function openPanel(html) { elPanel.innerHTML = html; elOverlay.classList.add("open"); }
+function closePanel() { elOverlay.classList.remove("open"); }
+function stars(n) { return "⭐".repeat(n) + "☆".repeat(3 - n); }
+
+/* ================================================================== *
+ * หน้าแรก / บทเรียน
+ * ================================================================== */
+function showTitle() {
+  G.phase = "title";
+  closePanel();
+  elQtag.textContent = "พร้อมแล้ว!";
+  elSituation.textContent = "สวัสดี! เรามาเป็นนักสืบจิ๋วกันเถอะ 🔍";
+  openPanel(
+    '<span class="tag coral">🔍 เกมกฎหมายคอมพิวเตอร์</span>' +
+    "<h1>นักสืบจิ๋ว</h1>" +
+    "<p>มีเรื่องให้สืบสวน <b>9 เรื่อง</b><br>" +
+    "อ่านคำถาม แล้ว <b>แตะการ์ดคำตอบที่ถูกต้อง</b> เพื่อสแกนด้วยแว่นขยาย</p>" +
+    '<div class="rule">แตะถูก = ได้คะแนน 💛 แตะผิด = เสียหัวใจ 1 ดวง (มี 3 ดวง) · หมดเวลา = เสียหัวใจ</div>' +
+    '<button class="go" type="button" id="lessonBtn">📖 อ่านบทเรียนก่อน (9 เรื่อง)</button>' +
+    '<button class="go mint" type="button" id="playBtn">🚀 ลงมือเลย</button>'
+  );
+  document.getElementById("lessonBtn").addEventListener("click", function () { showLesson(0); });
+  document.getElementById("playBtn").addEventListener("click", startGame);
+}
+
+function showLesson(i) {
+  G.phase = "lesson";
+  closePanel();
+  const idx = Math.max(0, Math.min(TOTAL - 1, i));
+  const lv = LEVELS[idx];
+  const last = idx === TOTAL - 1;
+
+  openPanel(
+    '<span class="tag grape">เรื่องที่ ' + (idx + 1) + " จาก " + TOTAL + "</span>" +
+    "<h1>" + lv.emoji + " " + esc(lv.title) + "</h1>" +
+    '<p style="color:var(--grape);font-weight:700;font-size:14px">' + esc(lv.topic) + "</p>" +
+    "<p>" + esc(lv.lesson) + "</p>" +
+    '<div class="rule">' + esc(lv.takeaway) + "</div>" +
+    '<button class="go" type="button" id="nextL">' + (last ? "✅ อ่านครบแล้ว — ลงมือ!" : "เรื่องถัดไป ➜") + "</button>" +
+    '<button class="go flat" type="button" id="prevL">⬅ ย้อนกลับ</button>' +
+    '<button class="go flat" type="button" id="skipL">ข้ามไปเล่นเกม</button>'
+  );
+  document.getElementById("nextL").addEventListener("click", function () {
+    if (last) startGame(); else showLesson(idx + 1);
+  });
+  document.getElementById("prevL").addEventListener("click", function () { showLesson(idx - 1); });
+  document.getElementById("skipL").addEventListener("click", startGame);
+}
+
+/* ================================================================== *
+ * เกม
+ * ================================================================== */
+function startGame() {
+  audioCtx();
+  closePanel();
+  G.round = 0; G.hearts = START_HEARTS; G.score = 0; G.combo = 0; G.solved = 0;
+  G.parts.length = 0; G.confetti.length = 0;
+  G.mascot.mood = "idle";
+  syncHud();
+  startRound();
+}
+
+function startRound() {
+  const lv = LEVELS[G.round];
+  G.phase = "brief";
+  G.time = ROUND_TIME;
+  syncTimer();
+  G.cards = [];
+  elQtag.textContent = "เรื่องที่ " + (G.round + 1) + " / " + TOTAL + " · " + lv.topic;
+  G.mascot.mood = "think";
+
+  const text = lv.situation;
+  let n = 0;
+  elSituation.innerHTML = "";
+  const caret = document.createElement("span");
+  caret.className = "caret";
+
+  const type = function () {
+    if (G.phase !== "brief") return;
+    if (n <= text.length) {
+      elSituation.textContent = text.slice(0, n);
+      elSituation.appendChild(caret);
+      if (n % 3 === 0) sfx.type();
+      n++;
+      setTimeout(type, 30);
+    } else {
+      elSituation.textContent = text;
+      spawnCards(lv);
+      G.phase = "play";
+      G.mascot.mood = "idle";
+    }
+  };
+  setTimeout(type, 300);
+}
+
+function spawnCards(lv) {
+  const speedBase = 30 + G.round * 7;
+
+  for (let i = 0; i < 3; i++) {
+    const ch = lv.choices[i];
+    let w, h, x, y;
+
+    if (portrait) {
+      w = Math.min(VW - 36, 460);
+      h = Math.min(92, VH * 0.115);
+      x = VW / 2;
+      y = VH * (0.36 + i * 0.135);
+    } else {
+      w = Math.min(280, VW * 0.26);
+      h = Math.min(150, VH * 0.26);
+      x = VW * (0.5 + (i - 1) * 0.29);
+      y = VH * 0.44;
+    }
+
+    G.cards.push({
+      x: x, y: y, w: w, h: h,
+      vx: (i === 1 ? -1 : 1) * speedBase * (0.7 + Math.random() * 0.6),
+      bob: Math.random() * Math.PI * 2,
+      rot: (Math.random() - 0.5) * 0.06,
+      color: CARD_COLORS[i],
+      choice: ch,
+      dead: false,
+      born: 0,
+      shake: 0,
+      pop: 0
+    });
+  }
+}
+
+/* ---------------- การแตะ ---------------- */
+function tryTap(px, py) {
+  if (G.phase !== "play") return;
+
+  // หาการ์ดที่ถูกแตะ (บนสุดก่อน)
+  for (let i = G.cards.length - 1; i >= 0; i--) {
+    const c = G.cards[i];
+    if (c.dead) continue;
+    if (Math.abs(px - c.x) < c.w / 2 + 6 && Math.abs(py - c.y) < c.h / 2 + 6) {
+      tapCard(c);
+      return;
+    }
+  }
+  sfx.tap();
+  puff(px, py, C.sky, 8);
+}
+
+function tapCard(c) {
+  if (c.dead) return;
+  c.dead = true;
+  const lv = LEVELS[G.round];
+
+  if (c.choice.correct) {
+    G.combo += 1;
+    G.score += 100 + (G.combo - 1) * 25;
+    G.solved += 1;
+    sfx.good();
+    if (G.combo > 1) { sfx.combo(G.combo); showCombo(G.combo); }
+    confetti(c.x, c.y, 46);
+    G.shake = 10;
+    G.flash = { color: C.good, a: 0.16 };
+    setTimeout(function () { G.flash = null; }, 140);
+    G.mascot.mood = "happy";
+    G.mascot.bounce = 1;
+    endRound(true, lv);
+  } else {
+    G.combo = 0;
+    G.hearts -= 1;
+    sfx.bad();
+    c.shake = 1;
+    puff(c.x, c.y, C.bad, 22);
+    G.shake = 18;
+    G.flash = { color: C.bad, a: 0.20 };
+    setTimeout(function () { G.flash = null; }, 160);
+    G.mascot.mood = "sad";
+    syncHud();
+
+    if (G.hearts <= 0) { endGame(false); return; }
+    const alive = G.cards.filter(function (q) { return !q.dead; });
+    if (alive.length === 0) endRound(false, lv);
+  }
+}
+
+function showCombo(n) {
+  elCombo.textContent = "ต่อเนื่อง x" + n + "!";
+  elCombo.classList.remove("pop");
+  void elCombo.offsetWidth;
+  elCombo.classList.add("pop");
+}
+
+function endRound(won, lv) {
+  G.phase = "feedback";
+  const correct = lv.choices.find(function (c) { return c.correct; });
+
+  setTimeout(function () {
+    openPanel(
+      '<span class="tag ' + (won ? "mint" : "coral") + '">' +
+        (won ? "🔍 สแกนสำเร็จ!" : "😅 ยังไม่ใช่") + "</span>" +
+      '<h1 class="big ' + (won ? "ok" : "no") + '">' +
+        (won ? "ถูกต้อง!" : "ยังไม่ถูกนะ") + "</h1>" +
+      '<p style="font-weight:700">คำตอบที่ถูก: ' + esc(correct.short) + "</p>" +
+      "<p>" + esc(correct.feedback) + "</p>" +
+      '<div class="rule">' + esc(lv.takeaway) + "</div>" +
+      '<button class="go" type="button" id="nextR">' +
+        (G.round + 1 >= TOTAL ? "🎉 ดูผลการสืบสวน" : "เรื่องถัดไป ➜") +
+      "</button>"
+    );
+    document.getElementById("nextR").addEventListener("click", function () {
+      closePanel();
+      G.round += 1;
+      G.mascot.mood = "idle";
+      if (G.round >= TOTAL) endGame(true);
+      else startRound();
+    });
+  }, won ? 800 : 600);
+}
+
+function endGame(won) {
+  G.phase = won ? "win" : "lose";
+  closePanel();
+  if (won) { sfx.win(); for (let i = 0; i < 6; i++) setTimeout(function () { confetti(VW / 2 + (Math.random() - 0.5) * VW * 0.7, VH * 0.3, 30); }, i * 220); }
+  else sfx.lose();
+  G.mascot.mood = won ? "happy" : "sad";
+
+  const st = G.hearts >= 3 ? 3 : (G.hearts === 2 ? 2 : 1);
+  const title = won ? (st === 3 ? "สุดยอดนักสืบ!" : "เก่งมาก!") : "ลองอีกครั้งนะ";
+
+  const missed = LEVELS.slice(G.round).slice(0, 4);
+  let review = "";
+  if (!won && missed.length) {
+    review = '<p style="font-weight:800;margin-top:18px">📖 เรื่องที่ควรทบทวน</p>' +
+      missed.map(function (lv) {
+        return '<p style="margin:0 0 10px;font-size:14px">' + lv.emoji + " <b>" + esc(lv.title) + "</b><br>" +
+               '<span style="color:var(--grape)">' + esc(lv.takeaway) + "</span></p>";
+      }).join("");
+  }
+
+  setTimeout(function () {
+    openPanel(
+      '<span class="tag ' + (won ? "mint" : "coral") + '">' + (won ? "🎉 จบการสืบสวน" : "💔 หัวใจหมดแล้ว") + "</span>" +
+      "<h1>" + title + "</h1>" +
+      (won ? '<div class="stars">' + stars(st) + "</div>" : "") +
+      '<div class="big ' + (won ? "ok" : "no") + '">' + G.score + "</div>" +
+      "<p>สแกนถูก " + G.solved + " / " + TOTAL + " เรื่อง · เหลือหัวใจ " + Math.max(0, G.hearts) + " ดวง</p>" +
+      review +
+      '<button class="go" type="button" id="again">🔁 เล่นอีกครั้ง</button>' +
+      '<button class="go flat" type="button" id="toLesson">📖 ทบทวนบทเรียน</button>' +
+      '<button class="go flat" type="button" id="toTitle">🏠 กลับหน้าแรก</button>'
+    );
+    document.getElementById("again").addEventListener("click", startGame);
+    document.getElementById("toLesson").addEventListener("click", function () { showLesson(0); });
+    document.getElementById("toTitle").addEventListener("click", showTitle);
+  }, won ? 1000 : 700);
+}
+
+/* ================================================================== *
+ * HUD
+ * ================================================================== */
+function syncHud() {
+  elScore.textContent = String(G.score);
+  let s = "";
+  for (let i = 0; i < START_HEARTS; i++) s += '<span class="' + (i < G.hearts ? "" : "off") + '">💛</span>';
+  elHearts.innerHTML = s;
+}
+function syncTimer() {
+  const r = Math.max(0, G.time / ROUND_TIME);
+  elTimerFill.style.width = (r * 100) + "%";
+  elTimerFill.className = r < 0.2 ? "danger" : (r < 0.45 ? "warn" : "");
+}
+
+/* ================================================================== *
+ * update
+ * ================================================================== */
+function update(dt) {
+  for (const c of G.cards) {
+    if (c.dead) continue;
+    c.born = Math.min(1, c.born + dt * 3.5);
+    c.bob += dt * 1.8;
+    if (c.pop > 0) c.pop = Math.max(0, c.pop - dt * 4);
+    if (c.shake > 0) c.shake = Math.max(0, c.shake - dt * 3);
+    if (c.shake > 0) continue;                       // การ์ดที่แตะผิดหยุดนิ่ง
+
+    c.x += c.vx * dt;
+    const m = c.w / 2 + 10;
+    if (c.x < m) { c.x = m; c.vx = Math.abs(c.vx); }
+    if (c.x > VW - m) { c.x = VW - m; c.vx = -Math.abs(c.vx); }
+  }
+
+  // มาสคอต
+  const mc = G.mascot;
+  mc.t += dt;
+  if (mc.bounce > 0) mc.bounce = Math.max(0, mc.bounce - dt * 2.2);
+  mc.x = VW / 2;
+  mc.y = VH - 74;
+
+  // พาร์ติเคิล
+  for (let i = G.parts.length - 1; i >= 0; i--) {
+    const q = G.parts[i];
+    q.life -= dt;
+    if (q.life <= 0) { G.parts.splice(i, 1); continue; }
+    q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 420 * dt;
+    q.vx *= 0.98;
+  }
+  for (let i = G.confetti.length - 1; i >= 0; i--) {
+    const q = G.confetti[i];
+    q.life -= dt;
+    if (q.life <= 0) { G.confetti.splice(i, 1); continue; }
+    q.x += q.vx * dt; q.y += q.vy * dt;
+    q.vy += 560 * dt; q.vx *= 0.99;
+    q.rot += q.spin * dt;
+  }
+  if (G.shake > 0) G.shake = Math.max(0, G.shake - dt * 34);
+
+  // เวลา
+  G.time -= dt;
+  syncTimer();
+  if (G.time <= 6 && G.time > 0 && Math.floor(G.time * 2) !== Math.floor((G.time + dt) * 2)) sfx.tick();
+  if (G.time <= 0) {
+    G.time = 0;
+    G.hearts -= 1;
+    G.combo = 0;
+    sfx.bad();
+    G.shake = 18;
+    G.flash = { color: C.bad, a: 0.18 };
+    setTimeout(function () { G.flash = null; }, 160);
+    G.mascot.mood = "sad";
+    syncHud();
+    if (G.hearts <= 0) { endGame(false); return; }
+    endRound(false, LEVELS[G.round]);
+  }
+}
+
+function puff(x, y, color, n) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const sp = 80 + Math.random() * 200;
+    G.parts.push({
+      x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40,
+      life: 0.4 + Math.random() * 0.4, maxLife: 1,
+      color: color, size: 5 + Math.random() * 7
+    });
+  }
+}
+function confetti(x, y, n) {
+  const cols = [C.coral, C.mustard, C.mint, C.sky, C.grape];
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const sp = 140 + Math.random() * 340;
+    G.confetti.push({
+      x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 120,
+      life: 1 + Math.random() * 0.7, maxLife: 1.7,
+      color: cols[(Math.random() * cols.length) | 0],
+      w: 6 + Math.random() * 8, h: 8 + Math.random() * 10,
+      rot: Math.random() * Math.PI, spin: (Math.random() - 0.5) * 12
+    });
+  }
+}
+
+/* ================================================================== *
+ * render
+ * ================================================================== */
+function render() {
+  ctx.clearRect(0, 0, VW, VH);
+
+  // พื้นครีม + ลายจุดนุ่ม ๆ
+  ctx.fillStyle = C.cream;
+  ctx.fillRect(0, 0, VW, VH);
+  ctx.fillStyle = "rgba(255,184,76,.16)";
+  for (let y = 26; y < VH; y += 54) {
+    for (let x = 26 + ((y / 54) % 2) * 27; x < VW; x += 54) {
+      ctx.beginPath(); ctx.arc(x, y, 3.5, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  const sx = G.shake ? (Math.random() - 0.5) * G.shake : 0;
+  const sy = G.shake ? (Math.random() - 0.5) * G.shake : 0;
+  ctx.save();
+  ctx.translate(sx, sy);
+
+  if (G.phase === "brief" || G.phase === "play" || G.phase === "feedback") {
+    for (const c of G.cards) if (!c.dead) drawCard(c);
+  }
+  drawConfetti();
+  drawParts();
+  if (G.phase === "play" || G.phase === "brief" || G.phase === "feedback" || G.phase === "title" || G.phase === "lesson") {
+    drawMascot();
+  }
+  if (G.phase === "play") drawMagnifier(G.pointer.x, G.pointer.y);
+
+  ctx.restore();
+
+  if (G.flash) {
+    ctx.fillStyle = G.flash.color;
+    ctx.globalAlpha = G.flash.a;
+    ctx.fillRect(0, 0, VW, VH);
+    ctx.globalAlpha = 1;
+  }
+}
+
+function roundPath(x, y, w, h, r) {
+  const rr = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
+}
+
+function drawCard(c) {
+  const sh = c.shake > 0 ? Math.sin(c.shake * 40) * 8 * c.shake : 0;
+  const grow = 0.86 + c.born * 0.14;
+
+  ctx.save();
+  ctx.translate(c.x + sh, c.y + Math.sin(c.bob) * 6);
+  ctx.rotate(c.rot);
+  ctx.scale(grow, grow);
+
+  const w = c.w, h = c.h;
+
+  // เงาแข็งแบบสติกเกอร์
+  ctx.fillStyle = C.ink;
+  roundPath(-w / 2 + 7, -h / 2 + 9, w, h, 22);
+  ctx.fill();
+
+  // ตัวการ์ด
+  ctx.fillStyle = c.shake > 0 ? "#FFD9D9" : c.color;
+  roundPath(-w / 2, -h / 2, w, h, 22);
+  ctx.fill();
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = C.ink;
+  ctx.stroke();
+
+  // แถบขาวด้านบนให้อ่านง่าย
+  ctx.fillStyle = "rgba(255,255,255,.92)";
+  roundPath(-w / 2 + 10, -h / 2 + 10, w - 20, h - 20, 14);
+  ctx.fill();
+
+  // ข้อความ
+  ctx.fillStyle = C.ink;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = "800 " + Math.max(15, Math.min(21, w / 12)) + "px 'Mali','Sarabun','Tahoma',sans-serif";
+  wrapText(c.choice.short, 0, 0, w - 44, Math.max(20, Math.min(27, w / 9)));
+
+  ctx.restore();
+}
+
+function wrapText(text, cx, cy, maxW, lineH) {
+  const words = String(text).split(" ");
+  const lines = [];
+  let cur = "";
+  for (const wd of words) {
+    const t = cur ? cur + " " + wd : wd;
+    if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = wd; }
+    else cur = t;
+  }
+  if (cur) lines.push(cur);
+  const y0 = cy - ((lines.length - 1) * lineH) / 2;
+  for (let i = 0; i < lines.length; i++) ctx.fillText(lines[i], cx, y0 + i * lineH);
+}
+
+function drawParts() {
+  for (const q of G.parts) {
+    ctx.globalAlpha = Math.max(0, q.life / q.maxLife);
+    ctx.fillStyle = q.color;
+    ctx.beginPath(); ctx.arc(q.x, q.y, q.size / 2, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawConfetti() {
+  for (const q of G.confetti) {
+    ctx.globalAlpha = Math.max(0, q.life / q.maxLife);
+    ctx.save();
+    ctx.translate(q.x, q.y);
+    ctx.rotate(q.rot);
+    ctx.fillStyle = q.color;
+    ctx.fillRect(-q.w / 2, -q.h / 2, q.w, q.h);
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}
+
+/* ---------------- มาสคอตนักสืบจิ๋ว ---------------- */
+function drawMascot() {
+  const mc = G.mascot;
+  const bounce = mc.bounce * 22;
+  const bob = Math.sin(mc.t * 2.4) * 4;
+
+  ctx.save();
+  ctx.translate(mc.x, mc.y - bounce - bob);
+
+  // เงา
+  ctx.fillStyle = "rgba(43,33,24,.16)";
+  ctx.beginPath();
+  ctx.ellipse(0, 44 + bounce + bob, 40, 12, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // ตัว
+  ctx.fillStyle = C.coral;
+  roundPath(-30, 4, 60, 44, 20);
+  ctx.fill();
+  ctx.lineWidth = 5; ctx.strokeStyle = C.ink; ctx.stroke();
+
+  // แขน
+  ctx.fillStyle = C.coral;
+  ctx.beginPath(); ctx.arc(-34, 20, 10, 0, Math.PI * 2); ctx.fill();
+  ctx.lineWidth = 4; ctx.strokeStyle = C.ink; ctx.stroke();
+  ctx.beginPath(); ctx.arc(34, 20, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+  // หัว
+  ctx.fillStyle = "#FFE3C7";
+  ctx.beginPath(); ctx.arc(0, -20, 34, 0, Math.PI * 2); ctx.fill();
+  ctx.lineWidth = 5; ctx.strokeStyle = C.ink; ctx.stroke();
+
+  // หมวกนักสืบ
+  ctx.fillStyle = C.mustard;
+  roundPath(-40, -50, 80, 14, 7); ctx.fill(); ctx.stroke();
+  roundPath(-24, -76, 48, 32, 14); ctx.fill(); ctx.stroke();
+
+  // ตา + ปาก ตามอารมณ์
+  ctx.strokeStyle = C.ink;
+  ctx.lineWidth = 4;
+  ctx.lineCap = "round";
+
+  if (mc.mood === "happy") {
+    ctx.beginPath();
+    ctx.arc(-12, -22, 7, Math.PI, 0);
+    ctx.arc(12, -22, 7, Math.PI, 0);
+    ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, -8, 11, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+  } else if (mc.mood === "sad") {
+    ctx.beginPath();
+    ctx.arc(-12, -26, 7, 0, Math.PI); ctx.stroke();
+    ctx.beginPath(); ctx.arc(12, -26, 7, 0, Math.PI); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 2, 9, 1.15 * Math.PI, 1.85 * Math.PI); ctx.stroke();
+  } else if (mc.mood === "think") {
+    ctx.beginPath(); ctx.arc(-12, -22, 8, 0, Math.PI * 2); ctx.fillStyle = C.ink; ctx.fill();
+    ctx.beginPath(); ctx.arc(12, -22, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = C.paper;
+    ctx.beginPath(); ctx.arc(-14, -25, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(10, -25, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = C.ink;
+    ctx.beginPath(); ctx.moveTo(-6, -6); ctx.lineTo(6, -6); ctx.stroke();
+  } else {
+    ctx.beginPath(); ctx.arc(-12, -22, 8, 0, Math.PI * 2); ctx.fillStyle = C.ink; ctx.fill();
+    ctx.beginPath(); ctx.arc(12, -22, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = C.paper;
+    ctx.beginPath(); ctx.arc(-14, -25, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(10, -25, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = C.ink;
+    ctx.beginPath(); ctx.arc(0, -6, 9, 0.2 * Math.PI, 0.8 * Math.PI); ctx.stroke();
+  }
+
+  // แว่นขยายในมือ
+  ctx.save();
+  ctx.translate(40, 6);
+  ctx.rotate(-0.5 + Math.sin(mc.t * 1.6) * 0.12);
+  ctx.lineWidth = 6; ctx.strokeStyle = C.ink; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(20, 22); ctx.stroke();
+  ctx.beginPath(); ctx.arc(-4, -6, 16, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(76,201,240,.5)"; ctx.fill();
+  ctx.lineWidth = 5; ctx.strokeStyle = C.ink; ctx.stroke();
+  ctx.restore();
+
+  ctx.restore();
+}
+
+/* ---------------- เคอร์เซอร์แว่นขยาย ---------------- */
+function drawMagnifier(x, y) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.beginPath(); ctx.arc(0, 0, 24, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(76,201,240,.22)"; ctx.fill();
+  ctx.lineWidth = 5; ctx.strokeStyle = C.ink; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(17, 17); ctx.lineTo(34, 34);
+  ctx.lineWidth = 8; ctx.lineCap = "round"; ctx.stroke();
+  ctx.restore();
+}
+
+/* ================================================================== *
+ * input
+ * ================================================================== */
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  VW = window.innerWidth;
+  VH = window.innerHeight;
+  portrait = VW < 760;
+  canvas.width = Math.floor(VW * DPR);
+  canvas.height = Math.floor(VH * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  G.pointer.x = G.pointer.x || VW / 2;
+  G.pointer.y = G.pointer.y || VH / 2;
+}
+window.addEventListener("resize", resize);
+
+canvas.addEventListener("pointermove", function (e) {
+  G.pointer.x = e.clientX; G.pointer.y = e.clientY;
+});
+canvas.addEventListener("pointerdown", function (e) {
+  e.preventDefault();
+  G.pointer.x = e.clientX; G.pointer.y = e.clientY;
+  tryTap(e.clientX, e.clientY);
+});
+canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+// คีย์บอร์ด: 1/2/3 เลือกการ์ดซ้าย-กลาง-ขวา
+window.addEventListener("keydown", function (e) {
+  if (G.phase !== "play") return;
+  if (e.code >= "Digit1" && e.code <= "Digit3") {
+    const i = Number(e.code.slice(5)) - 1;
+    const c = G.cards[i];
+    if (c && !c.dead) { sfx.tap(); tapCard(c); }
+  }
+});
+
+/* ================================================================== *
+ * loop
+ * ================================================================== */
+let lastT = performance.now(), acc = 0;
+const STEP = 1 / 60;
+
+function frame(now) {
+  let dt = (now - lastT) / 1000;
+  lastT = now;
+  if (dt > 0.25) dt = 0.25;
+
+  // re-check phase each step: update() can end a round mid-loop
+  if (G.phase === "play") {
+    acc += dt;
+    let guard = 0;
+    while (acc >= STEP && guard++ < 5 && G.phase === "play") { update(STEP); acc -= STEP; }
+    acc = 0;
+  } else {
+    G.mascot.t += dt;
+    if (G.mascot.bounce > 0) G.mascot.bounce = Math.max(0, G.mascot.bounce - dt * 2.2);
+    for (let i = G.parts.length - 1; i >= 0; i--) {
+      const q = G.parts[i];
+      q.life -= dt;
+      if (q.life <= 0) { G.parts.splice(i, 1); continue; }
+      q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 420 * dt;
+    }
+    for (let i = G.confetti.length - 1; i >= 0; i--) {
+      const q = G.confetti[i];
+      q.life -= dt;
+      if (q.life <= 0) { G.confetti.splice(i, 1); continue; }
+      q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 560 * dt; q.rot += q.spin * dt;
+    }
+    if (G.shake > 0) G.shake = Math.max(0, G.shake - dt * 34);
+  }
+
+  render();
+  requestAnimationFrame(frame);
+}
+
+/* ================================================================== *
+ * go
+ * ================================================================== */
+resize();
+G.mascot.x = VW / 2;
+G.mascot.y = VH - 74;
+syncHud();
+syncTimer();
+showTitle();
+requestAnimationFrame(frame);
+
+})();
+</script>
+</body>
+</html>
